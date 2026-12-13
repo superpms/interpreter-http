@@ -158,15 +158,16 @@ class HttpResponse implements HttpResponseInject
         if (!$this->isWritable()) {
             return false;
         }
+        // 首块发出后响应头已锁定，HTTP 分块编码由 Web 服务器处理。
+        if (!$this->isWrite && !headers_sent()) {
+            header_remove('Content-Length');
+        }
         $this->isWrite = true;
-        ini_set('output_buffering', 'off');
-        header_remove('Content-Length');
-        header('Transfer-Encoding: chunked');
         echo $content;
-        flush();
         if (ob_get_level() > 0) {
             ob_flush();
         }
+        flush();
         return true;
     }
 
@@ -175,20 +176,13 @@ class HttpResponse implements HttpResponseInject
         if (!$this->isWritable()) {
             return false;
         }
-        if(!headers_sent()){
-           header_remove('Connection');
-           header('Connection: close');
-       }
+        if (!headers_sent()) {
+            header_remove('Connection');
+            header('Connection: close');
+        }
         $this->end = true;
-        if ($this->isWrite) {
-            echo "";
-            if (function_exists('ob_end_flush')) {
-                ob_end_flush();
-            }
-        } else {
-            if ($content !== null) {
-                echo $content;
-            }
+        if (!$this->isWrite && $content !== null) {
+            echo $content;
         }
         exit();
     }
